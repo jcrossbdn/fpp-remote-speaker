@@ -1,0 +1,18 @@
+{
+    "repoName": "fpp-remote-speaker",
+    "name": "Remote Speaker Plugin",
+    "author": "Jason Cross (jcross)",
+    "description": "This plugin allows you to control a speaker with a push button using a remote fpp instance hooked up to an external speaker system.",
+    "homeURL": "https://github.com/jcrossbdn/fpp-remote-speaker",
+    "srcURL": "https://github.com/jcrossbdn/fpp-remote-speaker.git",
+    "bugURL": "https://github.com/jcrossbdn/fpp-remote-speaker/issues",
+    "versions": [
+        {
+            "minFPPVersion": "3.0",
+            "maxFPPVersion": "0",
+            "branch": "master",
+            "allowUpdates": 1,
+            "sha": ""
+        }
+    ]
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=fpp-remote-speaker
+Wants=network-online.target
+After=network.target network-online.target
+
+[Service]
+ExecStart=/home/fpp/media/plugins/fpp-remote-speaker/bin/fpp-remote-speaker.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
