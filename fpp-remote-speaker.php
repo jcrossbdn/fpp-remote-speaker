@@ -11,39 +11,161 @@ echo <<<EOF
 
 <div class="container">
     <div class="row">
-        <div class="col">
-            <div id="serviceStatus" class="alert alert-danger" role="alert">The Remote Speaker service is not running!</div>
+        <div class="col-12">
+            <!--<div id="serviceStatus" class="alert alert-danger" role="alert">The Remote Speaker service is not running!</div>-->
+            <div id="serviceStatus" class="alert alert-success" role="alert">The Remote Speaker service is running!</div>
         </div>
     </div>
     <div class="row">
-        <div class="col">
+        <div class="col-12">
             <h1>
-                Settings
+                Turn off after
             </h1>
         </div>
     </div>
-    <div class="row">
-        <div class="col-2">
-            GPIO Mode:
+    <div class="row form-group">
+        <div class="col-6">
+            <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                <label class="btn btn-success active">
+                <input type="radio" name="turnOff" id="turnOffSongs" autocomplete="off" checked> Songs
+                </label>
+                <label class="btn btn-secondary">
+                <input type="radio" name="turnOff" id="turnOffSeconds" autocomplete="off"> Seconds
+                </label>
+            </div>
         </div>
-        <div class="col-1">
+    </div>
+    <div id="turnOffSongsSettings">
+        <div class="row form-group">        
+            <div class="col col-3">
+                <input type="number" class="form-control" id="disableAfterSongs" value="1">
+            </div>
+            <div class="col col-9">
+                Turn off speaker after # songs.
+            </div>
+        </div>
+        <div class="row form-group">
+            <div class="col col-3">
+                <input type="number" class="form-control" id="disableAfterSongsMinLength" value="30">
+            </div>
+            <div class="col col-9">
+                Current Song Minimum Length Seconds (less will play # songs plus one)
+            </div>
+        </div>
+    </div>
+    <!--<div id="turnOffSecondsSettings">
+        <div class="row form-group">        
+            <div class="col col-3">
+                <input type="number" class="form-control" id="disableAfterSeconds" value="0">
+            </div>
+            <div class="col col-9">
+                Turn off speaker after # seconds.
+            </div>
+        </div>
+    </div>
+    -->
+
+    <div class="row">
+        <div class="col-12">
+            <h1>
+                Volumes <button style="margin-left: 20px;" class="circularButton circularButton-sm circularButton-visible circularAddButton">
+            </h1>
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col-12">
+            <table border=1 frame=void rules=rows class="table table-hover">
+                <tbody>
+                    <tr style="line-height: 40px;"><td>Between 1700 and 2200 play at 95%</td><td><button style="margin-left: 20px;" class="circularButton circularButton-sm circularButton-visible circularEditButton"></td><td><button style="margin-left: 20px;" class="circularButton circularButton-sm circularButton-visible circularDeleteButton"></td></tr>
+                    <tr style="line-height: 40px;"><td>Between 2200 and 2359 play at 60%</td><td><button style="margin-left: 20px;" class="circularButton circularButton-sm circularButton-visible circularEditButton"></td><td><button style="margin-left: 20px;" class="circularButton circularButton-sm circularButton-visible circularDeleteButton"></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <h1>
+                Music Button
+            </h1>
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col col-3">
+            <input type="number" class="form-control" id="musicButtonGPIO" value="37">
+        </div>
+        <div class="col col-9">
+            Music button is connected to GPIO
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col col-3">    
+            <select class="form-select">
+                <option value="1">musicButton</option>
+            </select>
+        </div>
+        <div class="col-12 col-sm-12 col-lg-9">
+            When speaker is inactive play this effect in a loop in the background
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <h1>
+                GPIO Settings
+            </h1>
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col col-3">
             <select class="form-select" aria-label="GPIO Mode">
                 <option value="BOARD">BOARD</option>
                 <option value="BCM">BCM</option>
             </select>
         </div>
-        <div class="col-9">
-            This defines what wiring scheme to use for the GPIO inputs
+        <div class="col col-9">
+            GPIO Mode
+        </div>
+    </div>
+</div>
+
+<!--<br><br><hr><br><br>
+
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div id="serviceStatus" class="alert alert-danger" role="alert">The Remote Speaker service is not running!</div>
         </div>
     </div>
     <div class="row">
-        <div class="col-2">
+        <div class="col-12">
+            <h1>
+                Settings
+            </h1>
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col col-6 col-xl-2">
+            GPIO Mode:
+        </div>
+        <div class="float-start col col-2 col-xl-1">
+            <select class="form-select" aria-label="GPIO Mode">
+                <option value="BOARD">BOARD</option>
+                <option value="BCM">BCM</option>
+            </select>
+        </div>
+        <div class="col col-12 col-xl-9">
+            This defines what wiring scheme to use for the GPIO inputs
+        </div>
+    </div>
+    <div class="row form-group">
+        <div class="col col-6 col-xl-2">
             Music Button GPIO:
         </div>
-        <div class="col-1">
+        <div class="float-start col col-2 col-xs-6 col-xl-1">
             <input type="number" class="form-control" id="musicGPIO" value="1">
         </div>
-        <div class="col-9">
+        <div class="col col-12 col-xl-9">
             What GPIO is being used for the music start button
         </div>
     </div>
@@ -105,10 +227,46 @@ echo <<<EOF
 
 </div>
 <br><br><br><hr><br><br>
+-->
 EOF;
 
-echo "<pre>";
+echo "<table border=1><tr><td>Button</td><td>Time</td></tr>";
+$pressLog=file_get_contents('/home/fpp/media/plugins/fpp-remote-speaker/buttonPress.log');
+$pressLogRows=explode("\n",$pressLog);
+foreach ($pressLogRows as $rowData) {
+    if (trim($rowData)=='') continue;
+    $obj=json_decode($rowData);
+    echo "<tr><td>";
+    if ($obj->b=='M') echo "Music";
+    elseif ($obj->b=='D') echo "Donation";
+    else echo "Unknown";
+    echo "</td><td>".date("Y-m-d H:i:s",$obj->t)."</td></tr>";
+}
+echo "</table>";
+echo "<a href='https://codepen.io/team/css-tricks/pen/289ddf6daa8575b3c44914921f4a741f' target='_blank'>codepen css graphs</a>";
+
+echo "<br><br><br><br><pre>";
 var_dump($frs);
+echo "<hr><hr>";
+//var_dump($settings);
+echo "/api/files/effects returns \$files[]['name']=musicButton.eseq";
+/*
+$('.playlistEntriesBody').on('click','.playlistRowEditButton',function() {
+  EditPlaylistEntry();
+  $('#playlistEntryProperties').fppDialog({
+      title:'Edit Entry',
+      buttons: {
+          "Save":{
+              click: function() {
+                  AddPlaylistEntry(1);
+                  ($'#playlistEntryProperties').fppDialog('close');
+              },
+              class:'btn=success'
+          }
+      }
+  })  
+});
+*/
 
 //echo "<pre>"; var_dump($settings);
 

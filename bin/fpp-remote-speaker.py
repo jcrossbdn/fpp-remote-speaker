@@ -127,10 +127,12 @@ def effect(effectType="",turnOn=True):
                     else:
                         background="false"
 
-                    data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
+                    #data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
+                    data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","0","" + loop + "","" + background + "","false"]}
                     if debug: print(str(data))
                 else:
-                    data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
+                    #data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
+                    data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
                     if debug: print(str(data))
                 data=json.dumps(data)
                 data=data.encode()
