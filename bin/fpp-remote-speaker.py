@@ -21,11 +21,13 @@ import json
 import sys
 import math
 import serial
+import os
 
 fppStatusURL = 'http://localhost/api/fppd/status'
 fppVolumeURL = 'http://localhost/api/system/volume'
 fppCommandURL ='http://localhost/api/command'
 fppRemoteSpeakerDir = '/home/fpp/media/plugins/fpp-remote-speaker/'
+remotePushButtonFile = '/tmp/fpp-remote-speaker.button'
 
 debug=False
 if len(sys.argv) > 1:
@@ -206,6 +208,9 @@ try:
     effect("")
 
     while (True):
+        if (os.path.exists(remotePushButtonFile)):
+            musicButtonPressed(int(config['musicButtonGPIO']))
+            os.remove(remotePushButtonFile)
         dt=datetime.now()
         curTime=datetime.timestamp(dt)
         if (curTime-lastConfigUpdate >= 60): #reload config once a minute
