@@ -2,15 +2,25 @@
 
 # **** dependencies ****
 #sudo apt install python3-rpi.gpio
+#--sudo apt install python3-smbus
+#sudo apt install python-pip
+#pip3 install pyserial
+#sudo adduser fpp dialout
+#sudo reboot
+#---pip install requests
+#---sudo pip3 install pyb
 #sudo chmod +x fpp-remote-speaker.py && sudo cp fpp-remote-speaker.service /etc/systemd/system/ && sudo chmod 664 /etc/systemd/system/fpp-remote-speaker.service && sudo systemctl daemon-reload && sudo systemctl start fpp-remote-speaker.service && sudo systemctl enable fpp-remote-speaker.service
 
 import RPi.GPIO as GPIO
 import time
 from datetime import datetime
 import urllib.request
-import urllib.parse
+#import urllib.parse
+#import urllib
 import json
 import sys
+import math
+import serial
 
 fppStatusURL = 'http://localhost/api/fppd/status'
 fppVolumeURL = 'http://localhost/api/system/volume'
@@ -41,6 +51,32 @@ else:
     GPIO.setmode(GPIO.BOARD)
 GPIO.setup(config['musicButtonGPIO'], GPIO.IN, pull_up_down=GPIO.PUD_UP) #music button
 GPIO.setup(config['donationBoxGPIO'], GPIO.IN, pull_up_down=GPIO.PUD_UP) #donation box sensor
+
+def radioCommand(command, extra=''):  #for usb controlled si4703 device through arduino
+    global radio
+    if (command != '!'): #startup
+        radio.flush()
+        cmd=str(command)
+        if (extra != ''):
+            cmd = cmd + extra
+        cmd = cmd + '\r'
+        radio.write(b'%s' %str.encode(cmd))
+    cnt=0
+    while True and cnt < 10:
+        cnt+=1
+        time.sleep(1)
+        readSer=radio.readline().decode('ascii')
+        if readSer.find('{') != -1:
+            if readSer.find('}') != -1:
+                break
+                
+if (config['audio']['device']=='arduinoRadio'):
+    radio=serial.Serial(config['audio']['serialPort'],config['audio']['serialBaud'],timeout=1)
+    radioCommand('!') #startup
+    #print ("sending station set " + str(int(float(config['audio']['station']) * 100)))
+    radioCommand('f',str(int(float(config['audio']['station']) * 100)))
+    radioCommand('v',str(0))
+
 
 def donationBoxSensor(channel):
     print ("Thanks for the donation!")
@@ -95,14 +131,18 @@ def speakerVolume(turnOn=0):  #send a 1 or 0
                 setVolume=int(volAllow['volume'])
                 break
         
-    req=urllib.request.Request(fppVolumeURL, method="POST")
-    req.add_header('Content-Type','application/json')
-    data={
-        "volume": str(setVolume)
-    }
-    data=json.dumps(data)
-    data=data.encode()
-    r=urllib.request.urlopen(req,data=data)
+    if (config['audio']['device']=='pi'):
+        req=urllib.request.Request(fppVolumeURL, method="POST")
+        req.add_header('Content-Type','application/json')
+        data={
+            "volume": str(setVolume)
+        }
+        data=json.dumps(data)
+        data=data.encode()
+        r=urllib.request.urlopen(req,data=data)
+    elif (config['audio']['device']=='arduinoRadio'):
+        actualVolume=math.floor(int(setVolume) * 15 / 100) # si4703 max volume is 15
+        radioCommand('v',str(actualVolume))
 
 
 def effect(effectType="",turnOn=True):
@@ -127,12 +167,12 @@ def effect(effectType="",turnOn=True):
                     else:
                         background="false"
 
-                    #data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
-                    data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","0","" + loop + "","" + background + "","false"]}
+                    data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
+                    #data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","0","" + loop + "","" + background + "","false"]}
                     if debug: print(str(data))
                 else:
-                    #data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
-                    data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
+                    data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
+                    #data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
                     if debug: print(str(data))
                 data=json.dumps(data)
                 data=data.encode()
@@ -221,6 +261,6 @@ try:
         if debug: print ("Remaining: " + fppobj['time_remaining'])
         if debug: print('\n')
 
-        time.sleep(3)
+        time.sleep(1)
 except KeyboardInterrupt:
     pass
