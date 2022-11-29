@@ -28,8 +28,10 @@ fppVolumeURL = 'http://localhost/api/system/volume'
 fppCommandURL ='http://localhost/api/command'
 fppRemoteSpeakerDir = '/home/fpp/media/plugins/fpp-remote-speaker/'
 remotePushButtonFile = '/tmp/fpp-remote-speaker.button'
+remotePushButtonOffFile = '/tmp/fpp-remote-speaker.off.button'
 
 debug=False
+
 if len(sys.argv) > 1:
     debug=True
 
@@ -37,6 +39,7 @@ fppPlaying=False
 localPlaying=False
 localPlayedSongs=0
 localCurrentSong=''
+currentVolume=0
 fppDied=0 #to track when fpp has not been playing for a period of time
 fppObj={}
 
@@ -47,6 +50,7 @@ config = json.load(f)
 lastConfigUpdate=datetime.timestamp(dt)
 
 #setup GPIO inputs
+GPIO.setwarnings(False)
 if (config['gpioMode']=="BCM"):
     GPIO.setmode(GPIO.BCM)
 else:
@@ -70,6 +74,7 @@ def radioCommand(command, extra=''):  #for usb controlled si4703 device through 
         readSer=radio.readline().decode('ascii')
         if readSer.find('{') != -1:
             if readSer.find('}') != -1:
+                return readSer
                 break
                 
 if (config['audio']['device']=='arduinoRadio'):
@@ -124,6 +129,7 @@ def musicButtonPressed(channel):
     if debug: print ("endlps=" + str(localPlayedSongs))
 
 def speakerVolume(turnOn=0):  #send a 1 or 0
+    global currentVolume
     setVolume=0
     if turnOn > 0:  #ensure we are allowed to set the volume and to what volume
         curtime=time.strftime('%H%M')
@@ -132,19 +138,27 @@ def speakerVolume(turnOn=0):  #send a 1 or 0
                 #print("FOUND ONE! - set to " + str(volAllow['volume']))
                 setVolume=int(volAllow['volume'])
                 break
+
+    currentVolume=setVolume
         
-    if (config['audio']['device']=='pi'):
-        req=urllib.request.Request(fppVolumeURL, method="POST")
-        req.add_header('Content-Type','application/json')
-        data={
-            "volume": str(setVolume)
-        }
-        data=json.dumps(data)
-        data=data.encode()
-        r=urllib.request.urlopen(req,data=data)
-    elif (config['audio']['device']=='arduinoRadio'):
+    #if (config['audio']['device']=='pi'):
+    #adjust volume on pi locally also so that volume is reported to master (even if another radio source is used)
+    req=urllib.request.Request(fppVolumeURL, method="POST")
+    req.add_header('Content-Type','application/json')
+    data={
+        "volume": str(setVolume)
+    }
+    data=json.dumps(data)
+    data=data.encode()
+    r=urllib.request.urlopen(req,data=data)
+    #el
+    if (config['audio']['device']=='arduinoRadio'):
         actualVolume=math.floor(int(setVolume) * 15 / 100) # si4703 max volume is 15
-        radioCommand('v',str(actualVolume))
+        ret=radioCommand('v',str(actualVolume))
+        volFile=open("/tmp/fpp-remote-speaker.radioCommands.log","a")
+        dt=datetime.now()
+        volFile.write(str(dt.strftime("%Y-%b-%d %H:%M:%S")) + " - " + str(ret))
+        volFile.close()
 
 
 def effect(effectType="",turnOn=True):
@@ -156,6 +170,7 @@ def effect(effectType="",turnOn=True):
         data=data.encode()
         r=urllib.request.urlopen(req,data=data)
     else:
+        effect("")
         for thisEffect in config['effects']:
             if (thisEffect['type']==effectType):
                 if turnOn==True:
@@ -211,6 +226,11 @@ try:
         if (os.path.exists(remotePushButtonFile)):
             musicButtonPressed(int(config['musicButtonGPIO']))
             os.remove(remotePushButtonFile)
+            if debug: print ("found pushbutton file")
+        if (os.path.exists(remotePushButtonOffFile)):
+            os.remove(remotePushButtonOffFile)
+            if debug: print("found pushbutton kill file")
+            killSpeaker("forced")
         dt=datetime.now()
         curTime=datetime.timestamp(dt)
         if (curTime-lastConfigUpdate >= 60): #reload config once a minute
@@ -263,8 +283,26 @@ try:
         if debug: print("local played songs:" + str(localPlayedSongs))
         if debug: print("Local Playing: " + str(localPlaying))
         if debug: print("FPP Playing: " + str(fppPlaying))
-        if debug: print ("Remaining: " + fppobj['time_remaining'])
+        if debug: print("Remaining: " + fppobj['time_remaining'])
+        if debug: print("Current Volume: " + str(currentVolume))
         if debug: print('\n')
+
+        json_data={
+            "currentSong": str(localCurrentSong),
+            "localPlayedSongs": str(localPlayedSongs),
+            "localPlaying": str(localPlaying),
+            "fppPlaying": str(fppPlaying),
+            "remaining": fppobj['time_remaining'],
+            "volume": str(currentVolume),
+            "loadedConfig": config
+        }
+        fo=open('/tmp/fpp-remote-speaker.current.json','r+')
+        line=fo.read(10000)
+        if line.strip()==json.dumps(json_data):
+            pass
+        else:
+            with open('/tmp/fpp-remote-speaker.current.json','w') as fp:
+                json.dump(json_data, fp)
 
         time.sleep(1)
 except KeyboardInterrupt:
