@@ -296,11 +296,15 @@ try:
             "volume": str(currentVolume),
             "loadedConfig": config
         }
-        fo=open('/tmp/fpp-remote-speaker.current.json','r+')
-        line=fo.read(10000)
-        if line.strip()==json.dumps(json_data):
-            pass
-        else:
+        try:
+            fo=open('/tmp/fpp-remote-speaker.current.json','r+')
+            line=fo.read(10000)
+            if line.strip()==json.dumps(json_data):
+                pass
+            else:
+                with open('/tmp/fpp-remote-speaker.current.json','w') as fp:
+                    json.dump(json_data, fp)
+        except:
             with open('/tmp/fpp-remote-speaker.current.json','w') as fp:
                 json.dump(json_data, fp)
 
