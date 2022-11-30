@@ -5,6 +5,7 @@
 #--sudo apt install python3-smbus
 #sudo apt install python-pip
 #pip3 install pyserial
+#pip3 install Flask
 #sudo adduser fpp dialout
 #sudo reboot
 #---pip install requests
@@ -22,6 +23,8 @@ import sys
 import math
 import serial
 import os
+from flask import Flask
+import threading
 
 fppStatusURL = 'http://localhost/api/fppd/status'
 fppVolumeURL = 'http://localhost/api/system/volume'
@@ -29,6 +32,8 @@ fppCommandURL ='http://localhost/api/command'
 fppRemoteSpeakerDir = '/home/fpp/media/plugins/fpp-remote-speaker/'
 remotePushButtonFile = '/tmp/fpp-remote-speaker.button'
 remotePushButtonOffFile = '/tmp/fpp-remote-speaker.off.button'
+
+json_data = {}
 
 debug=False
 
@@ -184,12 +189,12 @@ def effect(effectType="",turnOn=True):
                     else:
                         background="false"
 
-                    data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
-                    #data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","0","" + loop + "","" + background + "","false"]}
+                    #data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
+                    data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","" + str(thisEffect['startChannel']) + "","" + loop + "","" + background + "","false"]}
                     if debug: print(str(data))
                 else:
-                    data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
-                    #data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
+                    #data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
+                    data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
                     if debug: print(str(data))
                 data=json.dumps(data)
                 data=data.encode()
@@ -216,6 +221,35 @@ def killSpeaker(debugName):
 
 GPIO.add_event_detect(int(config['musicButtonGPIO']), GPIO.FALLING, callback=musicButtonPressed, bouncetime=1000)
 GPIO.add_event_detect(int(config['donationBoxGPIO']), GPIO.FALLING, callback=donationBoxSensor, bouncetime=5000)
+
+#start simple webserver
+app = Flask(__name__)
+@app.route('/')
+def default():
+    return 'Commands:<br>/getDetails<br>/music/on<br>/music/off<br>/donationButton'
+
+@app.route('/getDetails', methods=['GET'])
+def getDetails():
+    global json_data
+    return json_data
+
+@app.route('/music/on')
+def pushMusicButton():
+    musicButtonPressed(int(config['musicButtonGPIO']))
+    return 'OK'
+
+@app.route('/music/off')
+def musicOff():
+    killSpeaker("forced")
+    return 'OK'
+
+@app.route('/donationButton')
+def pushDonationButton():
+    donationBoxSensor(int(config['donationBoxGPIO']))
+    return 'OK'
+
+if __name__ == '__main__':
+    ws=threading.Thread(target=lambda: app.run(host='0.0.0.0', debug=False, use_reloader=False, port=8080)).start()
 
 try:
     #kill speaker and effects on load
@@ -286,7 +320,7 @@ try:
         if debug: print("Remaining: " + fppobj['time_remaining'])
         if debug: print("Current Volume: " + str(currentVolume))
         if debug: print('\n')
-
+        
         json_data={
             "currentSong": str(localCurrentSong),
             "localPlayedSongs": str(localPlayedSongs),
@@ -307,7 +341,7 @@ try:
         except:
             with open('/tmp/fpp-remote-speaker.current.json','w') as fp:
                 json.dump(json_data, fp)
-
+        #print(json_data)
         time.sleep(1)
 except KeyboardInterrupt:
     pass
