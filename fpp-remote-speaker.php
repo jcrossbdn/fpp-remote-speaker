@@ -9,6 +9,10 @@ echo <<<EOF
 
 </script>
 
+<a href='http://192.168.10.104:8080/music/on' target='_blank'>Turn speaker on</a><br>
+<a href='http://192.168.10.104:8080/music/off' target='_blank'>Turn speaker off</a><br>
+<a href='http://192.168.10.104:8080/getDetails' target='_blank'>Get Details</a><br>
+
 <div class="container">
     <div class="row">
         <div class="col-12">
