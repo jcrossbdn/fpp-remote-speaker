@@ -6,19 +6,19 @@ $frs=new fppRemoteSpeaker();
 
 echo <<<EOF
 <script>
-    let url="http://192.168.10.104:8080";
+    let frsurl="http://192.168.10.104:8080";
 
     function musicOn() {
-        $.get(url + "/music/on")
+        $.get(frsurl + "/music/on")
     }
 
     function musicOff() {
-        $.get(url + "/music/off")
+        $.get(frsurl + "/music/off")
     }
 
     function getStatus(loadConfig) {
         loadConfig=loadConfig || false;
-        $.get(url + "/getDetails")
+        $.get(frsurl + "/getDetails")
         .done(function (data) {
             console.log(data);
             if (data.hasOwnProperty('currentSong')) {
@@ -62,10 +62,10 @@ echo <<<EOF
             musicOff();
         });
         $("#forceOn").on('click', function() {
-            $.get(url + "/music/forceOn")
+            $.get(frsurl + "/music/forceOn")
         });
         $("#forceOff").on('click', function() {
-            $.get(url + "/music/forceOff")
+            $.get(frsurl + "/music/forceOff")
         });
     });
 </script>
