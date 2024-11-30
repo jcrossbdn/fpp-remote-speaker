@@ -6,12 +6,71 @@ $frs=new fppRemoteSpeaker();
 
 echo <<<EOF
 <script>
+    let url="http://192.168.10.104:8080";
 
+    function musicOn() {
+        $.get(url + "/music/on")
+    }
+
+    function musicOff() {
+        $.get(url + "/music/off")
+    }
+
+    function getStatus(loadConfig) {
+        loadConfig=loadConfig || false;
+        $.get(url + "/getDetails")
+        .done(function (data) {
+            console.log(data);
+            if (data.hasOwnProperty('currentSong')) {
+                $("#serviceStatus").addClass("alert-success").removeClass("alert-danger").html("<font style='color:black'>The Remote Speaker service is running!</font>");
+
+                if (loadConfig==true) {
+                    console.log("Load config here");
+                }
+
+                let html="";
+                if (data.fppPlaying=='False') html += "FPP is not currently playing any sequence<br>";
+                else  {
+                    html += "FPP is currently playing " + data.currentSong + " and has " + data.remaining + " remaining<br>";
+                    if (data.localPlaying=='False') html += "Speaker is currently off";
+                    else {
+                        html += "Speaker is currently ON at " + data.volume + "%<br>";
+                        html += "There are " + (data.loadedConfig.disableAfterSongs - data.localPlayedSongs) + " songs remaining before turning off<br>";
+                    }
+                }
+                if (data.forcedOn==true) html += "<br>Speaker has been forced on<br>";
+                html += "<br><br><hr><br><br>";
+                $("#speakerStatus").html(html);
+            }
+            else {
+                $("#serviceStatus").addClass("alert-danger").removeClass("alert-success").html("The Remote Speaker service is not running!");
+            }
+        })
+        .fail(function() {
+            $("#serviceStatus").addClass("alert-danger").removeClass("alert-success").html("The Remote Speaker service is not running!");
+        });
+        setTimeout(getStatus, 1000);
+    }
+
+    $(document).ready(function() {
+        getStatus(true);
+
+        $("#musicOn").on('click', function() {
+            musicOn();
+        });
+        $("#musicOff").on('click', function() {
+            musicOff();
+        });
+        $("#forceOn").on('click', function() {
+            $.get(url + "/music/forceOn")
+        });
+        $("#forceOff").on('click', function() {
+            $.get(url + "/music/forceOff")
+        });
+    });
 </script>
 
-<a href='http://192.168.10.104:8080/music/on' target='_blank'>Turn speaker on</a><br>
-<a href='http://192.168.10.104:8080/music/off' target='_blank'>Turn speaker off</a><br>
-<a href='http://192.168.10.104:8080/getDetails' target='_blank'>Get Details</a><br>
+
 
 <div class="container">
     <div class="row">
@@ -20,6 +79,26 @@ echo <<<EOF
             <div id="serviceStatus" class="alert alert-success" role="alert">The Remote Speaker service is running!</div>
         </div>
     </div>
+    <div class="row">
+        <div class="col-12">
+            <div id="speakerStatus"</div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div id='musicOn' style='cursor:pointer'>Turn Speaker on</div>
+            <div id='musicOff' style='cursor:pointer'>Turn Speaker off</div><br>
+            <div id='forceOn' style='cursor:pointer'>Force on</div>
+            <div id='forceOff' style='cursor:pointer'>Force off</div><br>
+
+            <div><a href='http://192.168.10.104:8080/getDetails' target='_blank'>Get Details</a></div><br>
+        </div>
+        <div class="col-12">
+            <br><br>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12">
             <h1>
