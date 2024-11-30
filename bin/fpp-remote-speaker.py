@@ -1,4 +1,5 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
+#dmesg to see serial port in use
 
 # **** dependencies ****
 #sudo apt install python3-rpi.gpio
@@ -24,6 +25,7 @@ import math
 import serial
 import os
 from flask import Flask
+from flask_cors import CORS
 import threading
 
 fppStatusURL = 'http://localhost/api/fppd/status'
@@ -32,6 +34,7 @@ fppCommandURL ='http://localhost/api/command'
 fppRemoteSpeakerDir = '/home/fpp/media/plugins/fpp-remote-speaker/'
 remotePushButtonFile = '/tmp/fpp-remote-speaker.button'
 remotePushButtonOffFile = '/tmp/fpp-remote-speaker.off.button'
+
 
 json_data = {}
 
@@ -47,6 +50,7 @@ localCurrentSong=''
 currentVolume=0
 fppDied=0 #to track when fpp has not been playing for a period of time
 fppObj={}
+forceSpeakerOn=False
 
 #load config on first run
 f = open(fppRemoteSpeakerDir + 'config.json')
@@ -135,8 +139,10 @@ def musicButtonPressed(channel):
 
 def speakerVolume(turnOn=0):  #send a 1 or 0
     global currentVolume
+    global forceSpeakerOn
+    
     setVolume=0
-    if turnOn > 0:  #ensure we are allowed to set the volume and to what volume
+    if turnOn > 0 or forceSpeakerOn==True:  #ensure we are allowed to set the volume and to what volume
         curtime=time.strftime('%H%M')
         for volAllow in config['musicVolume']:
             if int(curtime) >= int(volAllow['start']) and int(curtime) <= int(volAllow['end']):
@@ -191,11 +197,16 @@ def effect(effectType="",turnOn=True):
 
                     #data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['fseq']) + "", "" + loop + "", "" + background + ""]}
                     data={"command":"Effect Start","args":["" + str(thisEffect['eseq']) + "","" + str(thisEffect['startChannel']) + "","" + loop + "","" + background + "","false"]}
+                    #data={"command":"FSEQ Effect Start","args":["" + str(thisEffect['eseq']) + "","" + str(thisEffect['startChannel']) + "","" + loop + "","" + background + "","false"]}
+                    #req=urllib.request.Request(fppCommandURL + "/api/command/FSEQ%20Effect%20/Start/" + str(thisEffect['eseq']) + "/" + loop + "/" + background, method='GET')
+                    #if debug: print("Started fseq")
+                    
                     if debug: print(str(data))
                 else:
                     #data={"command":"FSEQ Effect Stop","args":["" + str(thisEffect['fseq']) + ""]}
                     data={"command":"Effect Stop","args":["" + str(thisEffect['eseq']) + ""]}
                     if debug: print(str(data))
+
                 data=json.dumps(data)
                 data=data.encode()
                 r=urllib.request.urlopen(req,data=data)
@@ -224,6 +235,7 @@ GPIO.add_event_detect(int(config['donationBoxGPIO']), GPIO.FALLING, callback=don
 
 #start simple webserver
 app = Flask(__name__)
+CORS(app)
 @app.route('/')
 def default():
     return 'Commands:<br>/getDetails<br>/music/on<br>/music/off<br>/donationButton'
@@ -240,13 +252,33 @@ def pushMusicButton():
 
 @app.route('/music/off')
 def musicOff():
-    killSpeaker("forced")
-    return 'OK'
+    global forceSpeakerOn
+    if forceSpeakerOn==False:
+        killSpeaker("forced")
+        return 'OK'
+    else:
+        return 'ForceModeOn'
 
 @app.route('/donationButton')
 def pushDonationButton():
     donationBoxSensor(int(config['donationBoxGPIO']))
     return 'OK'
+
+@app.route('/music/forceOn')
+def musicStayOn():
+    global forceSpeakerOn
+    forceSpeakerOn=True
+    speakerVolume(1)
+    effect("speakerButton",False)  #turn off music button effects
+    return 'OK'
+
+@app.route('/music/forceOff')
+def musicForceOff():
+    global forceSpeakerOn
+    forceSpeakerOn=False
+    killSpeaker("forced")
+    return 'OK'
+
 
 if __name__ == '__main__':
     ws=threading.Thread(target=lambda: app.run(host='0.0.0.0', debug=False, use_reloader=False, port=8080)).start()
@@ -281,7 +313,8 @@ try:
         encoding=request.info().get_content_charset('utf-8')
         fppobj=json.loads(data.decode(encoding))
 
-        if fppobj['current_song'].strip() != '':
+        #if fppobj['current_song'].strip() != '':
+        if fppobj['current_sequence'].strip() != '':
             if fppPlaying==False:
                 effect("speakerButton",True) #turn on speaker effect
             fppPlaying=True
@@ -299,12 +332,16 @@ try:
                 killSpeaker('disableAfterSeconds')
 
         #handle changes in songs
-        if fppobj['current_song'].strip() != '' and fppobj['current_song'] != localCurrentSong and localPlaying==True:
-            localCurrentSong=fppobj['current_song']
+        #if fppobj['current_song'].strip() != '' and fppobj['current_song'] != localCurrentSong and localPlaying==True:
+        if fppobj['current_sequence'].strip() != '' and fppobj['current_sequence'] != localCurrentSong and localPlaying==True:
+            #localCurrentSong=fppobj['current_song']
+            localCurrentSong=fppobj['current_sequence']
             localPlayedSongs+=1
             if debug: print ("Adding to localPlayedSongs")
-        elif fppobj['current_song'].strip() != '' and fppobj['current_song'] != localCurrentSong:
-            localCurrentSong=fppobj['current_song']
+        #elif fppobj['current_song'].strip() != '' and fppobj['current_song'] != localCurrentSong:
+        elif fppobj['current_sequence'].strip() != '' and fppobj['current_sequence'] != localCurrentSong:
+            #localCurrentSong=fppobj['current_song']
+            localCurrentSong=fppobj['current_sequence']
 
         #determine if we need to turn off the speaker after a song change
         if config['disableAfterSongs'] > 0 and localPlayedSongs > config['disableAfterSongs']:
@@ -328,7 +365,8 @@ try:
             "fppPlaying": str(fppPlaying),
             "remaining": fppobj['time_remaining'],
             "volume": str(currentVolume),
-            "loadedConfig": config
+            "loadedConfig": config,
+            "forcedOn": forceSpeakerOn
         }
         try:
             fo=open('/tmp/fpp-remote-speaker.current.json','r+')
