@@ -89,7 +89,9 @@ on, and the volume for each.
 ### 6. Optional: light the button
 
 Choose a **Button-Ready Effect** under Settings → Lights. The plugin loops it
-while the speaker can be turned on, and stops it while the speaker is playing.
+while the speaker can be turned on. It stops the effect while the speaker is
+playing, when the show stops, and outside the allowed times, even if something
+else started it.
 
 ## The plugin page
 
@@ -189,6 +191,13 @@ Click **Restart FPPD**. If it still isn't running, check
 The master is found from its sync packets, which it only sends while
 playing. It's found within a few seconds of the first song. Check that this
 FPP is in Remote mode and the master has MultiSync on.
+
+### "Outside allowed times" when it shouldn't be
+
+The allowed times follow this FPP's clock and time zone, not your browser's.
+A freshly imaged FPP is often on UTC. The **Allowed Times** card shows the
+FPP's time and warns when its time zone differs from your browser's. Set the
+time zone in FPP Settings, then click **Restart FPPD**.
 
 ### FM receiver "Not connected"
 
