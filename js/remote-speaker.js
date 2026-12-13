@@ -107,11 +107,11 @@
             clockSkew = rs.serverTime - Date.now() / 1000;
             $('#rsHelperAlert').toggleClass('d-none', !!rs.helperRunning);
             var st = rs.helperRunning ? rs.state : null;
+            lastState = st;
             renderSpeaker(st);
             renderWindow(st);
             renderReceiver(st);
             renderLastPress(st);
-            lastState = st;
             renderEffect();
         }).fail(function () {
             $('#rsSpeakerState').text('Unknown');
@@ -207,8 +207,23 @@
         }
     }
 
+    // The helper decides the allowed times by the FPP's own clock and time
+    // zone, so "now" on the page is the FPP's time, not the browser's.
+    function browserOffset() { return -new Date().getTimezoneOffset() * 60; }
+    function fppOffset() {
+        return (lastState && typeof lastState.utcOffset === 'number') ? lastState.utcOffset : browserOffset();
+    }
+    function fppMinutes() {
+        var m = Math.floor((nowServer() + fppOffset()) / 60);
+        return ((m % 1440) + 1440) % 1440;
+    }
+    function fmtOffset(sec) {
+        var sign = sec < 0 ? '-' : '+', a = Math.abs(sec);
+        return 'UTC' + sign + Math.floor(a / 3600) + (a % 3600 ? ':' + pad2(Math.floor(a % 3600 / 60)) : '');
+    }
+
     function nextWindowStart(windows) {
-        var d = new Date(nowServer() * 1000), now = d.getHours() * 60 + d.getMinutes(), best = null;
+        var now = fppMinutes(), best = null;
         windows.forEach(function (w) {
             var s = toMinutes(w.start);
             if (s === null) { return; }
@@ -228,6 +243,18 @@
             $('#rsWindowDetail').text(n ? 'Next window starts at ' + n.w.start : 'No windows set: add one on the Schedule tab');
         }
         drawTimeline($('#rsStatusTimeline'), savedWindows, true);
+
+        var $clock = $('#rsFppClock');
+        if (!st || typeof st.utcOffset !== 'number') { $clock.empty(); return; }
+        var zone = (st.tzName ? st.tzName + ', ' : '') + fmtOffset(st.utcOffset);
+        if (st.utcOffset !== browserOffset()) {
+            $clock.html('<div class="alert alert-warning py-1 px-2 mb-0 mt-2 small"><i class="fas fa-clock"></i> ' +
+                'This FPP\'s clock says <strong>' + fromMinutes(fppMinutes()) + '</strong> (' + esc(zone) + '), ' +
+                'but your browser is on ' + esc(fmtOffset(browserOffset())) + '. The allowed times follow the FPP\'s ' +
+                'clock. If its time zone is wrong, set it in FPP Settings, then restart FPPD.</div>');
+        } else {
+            $clock.html('<span class="text-body-secondary">FPP time ' + fromMinutes(fppMinutes()) + ' (' + esc(zone) + ')</span>');
+        }
     }
 
     function renderReceiver(st) {
@@ -298,8 +325,8 @@
             });
         });
         if (markNow) {
-            var d = new Date(nowServer() * 1000);
-            $('<div class="rs-now">').css('left', ((d.getHours() * 60 + d.getMinutes()) / 14.4) + '%').appendTo($el);
+            $('<div class="rs-now">').css('left', (fppMinutes() / 14.4) + '%')
+                .attr('title', 'Now on this FPP: ' + fromMinutes(fppMinutes())).appendTo($el);
         }
     }
 
