@@ -763,7 +763,9 @@ class Speaker:
             if self.songs_played > self.cfg.off_songs:
                 self.turn_off("played %d song(s)" % self.cfg.off_songs)
 
-    def press(self, when):
+    def press(self, when, simulated=False):
+        """A button press. simulated=True is the plugin page's Press Button:
+        same rules and same result, but not kept in the history or totals."""
         cfg = self.cfg
         window = cfg.window_at(datetime.fromtimestamp(when))
         if not cfg.enabled:
@@ -784,7 +786,10 @@ class Speaker:
                 self.turn_on("songs", window["volume"], songs_played=played)
             else:
                 self.turn_on("seconds", window["volume"], seconds=cfg.off_seconds)
-        self.last_press = {"t": when, "result": result}
+        self.last_press = {"t": when, "result": result, "simulated": simulated}
+        if simulated:
+            log.info("test press from the plugin page: %s (not recorded)", result)
+            return
         log.debug("button press: %s", result)
         self.history.record(when, "press", result, self.song_name if self.show_playing else "")
 
@@ -1025,10 +1030,11 @@ def main():
                     history.clear()
                     speaker.last_press = None
                 elif action == "press":
-                    if stale:
+                    simulated = req.get("simulated") is True
+                    if not stale:
+                        speaker.press(when, simulated=simulated)
+                    elif not simulated:
                         history.record(when, "press", "missed-helper-not-running")
-                    else:
-                        speaker.press(when)
                 elif action == "donation":
                     if stale:
                         history.record(when, "donation", "recorded")
