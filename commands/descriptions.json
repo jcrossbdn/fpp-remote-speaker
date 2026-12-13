@@ -18,6 +18,12 @@
         "args": []
     },
     {
+        "name": "Remote Speaker - On Until Show Ends",
+        "description": "Turn the remote speaker on now and keep it on until the show stops, ignoring the song/time limit and the allowed time windows. The next show uses the normal rules again.",
+        "script": "show_on.sh",
+        "args": []
+    },
+    {
         "name": "Remote Speaker - Test On",
         "description": "Turn the remote speaker on for a few seconds, ignoring the show and the schedule. For testing the receiver and amplifier.",
         "script": "test_on.sh",
