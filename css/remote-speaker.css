@@ -1,0 +1,58 @@
+/* fpp-remote-speaker: scoped to #rsApp; colours come from Bootstrap
+   variables so light and dark themes both work. */
+
+#rsApp .rs-tabs .nav-link { white-space: nowrap; }
+@media (max-width: 575.98px) {
+    #rsApp .rs-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    #rsApp .rs-tabs .nav-link { padding: 0.5rem 0.75rem; }
+    /* icons only on phones, except the open tab */
+    #rsApp .rs-tabs .nav-link:not(.active) .rs-tab-label { display: none; }
+}
+
+#rsApp .rs-big-icon { font-size: 2.5rem; line-height: 1; width: 3.25rem; text-align: center; }
+#rsApp .rs-speaker-card { border-width: 2px; }
+#rsApp .btn { min-height: 2.5rem; }
+
+/* 24-hour timeline of the allowed windows */
+#rsApp .rs-timeline {
+    position: relative;
+    height: 2rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+    overflow: hidden;
+}
+#rsApp .rs-timeline-sm { height: 0.9rem; }
+#rsApp .rs-timeline .rs-seg {
+    position: absolute; top: 0; bottom: 0;
+    background: var(--bs-success);
+    color: var(--bs-white);
+    font-size: 0.75rem; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+}
+#rsApp .rs-timeline-sm .rs-seg { font-size: 0; }
+#rsApp .rs-timeline .rs-now {
+    position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+    background: var(--bs-body-color);
+}
+#rsApp .rs-timeline-scale span { width: 0; display: flex; justify-content: center; }
+
+/* receiver level meter (16 steps) */
+#rsApp .rs-level { display: flex; gap: 2px; height: 0.9rem; }
+#rsApp .rs-level span { flex: 1; border-radius: 2px; background: var(--bs-secondary-bg); border: 1px solid var(--bs-border-color); }
+#rsApp .rs-level span.on { background: var(--bs-success); border-color: var(--bs-success); }
+
+/* presses-per-day chart */
+#rsApp .rs-chart {
+    display: flex; align-items: stretch; gap: 2px;
+    height: 10rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+#rsApp .rs-chart .rs-col { flex: 1; display: flex; flex-direction: column-reverse; min-width: 0; }
+#rsApp .rs-chart .rs-bar { width: 100%; }
+#rsApp .rs-chart .rs-bar.bg-success { border-radius: 2px 2px 0 0; }
+#rsApp .rs-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.1rem; }
+
+#rsApp .rs-steps > li { margin-bottom: 1rem; }
+#rsApp .rs-steps h5 { margin-bottom: 0.25rem; }

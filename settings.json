@@ -1,0 +1,262 @@
+{
+    "settingGroups": {
+        "rsGeneral": {
+            "description": "Button & Turn-off Rules",
+            "settings": [
+                "RSEnabled",
+                "RSOffMode",
+                "RSOffSongs",
+                "RSMinRemaining",
+                "RSOffSeconds"
+            ]
+        },
+        "rsShow": {
+            "description": "Show Detection",
+            "settings": [
+                "RSMasterHost",
+                "RSShowStopGrace"
+            ]
+        },
+        "rsReceiver": {
+            "description": "FM Receiver (Si4703 on Arduino)",
+            "settings": [
+                "RSReceiverEnabled",
+                "RSSerialPort",
+                "RSSerialBaud",
+                "RSTuneFreq",
+                "RSFreqUnits",
+                "RSMirrorVolume"
+            ]
+        },
+        "rsEffects": {
+            "description": "Lights",
+            "settings": [
+                "RSButtonEffect",
+                "RSDonationEffect"
+            ]
+        },
+        "rsHistory": {
+            "description": "History & Logging",
+            "settings": [
+                "RSHistoryDays",
+                "RSDebug"
+            ]
+        }
+    },
+    "settings": {
+        "RSEnabled": {
+            "name": "RSEnabled",
+            "description": "Button Enabled",
+            "tip": "When off, button presses are recorded but never turn the speaker on.",
+            "type": "checkbox",
+            "default": "1",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSOffMode": {
+            "name": "RSOffMode",
+            "description": "Turn Speaker Off After",
+            "tip": "Turn the speaker off after a number of songs, or after a fixed time.",
+            "type": "select",
+            "default": "songs",
+            "options": {
+                "Songs": "songs",
+                "Seconds": "seconds"
+            },
+            "children": {
+                "songs": [
+                    "RSOffSongs",
+                    "RSMinRemaining"
+                ],
+                "seconds": [
+                    "RSOffSeconds"
+                ]
+            },
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSOffSongs": {
+            "name": "RSOffSongs",
+            "description": "Songs to Play",
+            "tip": "How many songs to play per press. The song that is playing when the button is pressed counts as the first one.",
+            "type": "number",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": "1",
+            "suffix": "songs",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSMinRemaining": {
+            "name": "RSMinRemaining",
+            "description": "Short-Song Bonus",
+            "tip": "If the current song has less than this many seconds left when the button is pressed, it does not count, so the visitor also hears the next song. 0 turns this off.",
+            "type": "number",
+            "min": 0,
+            "max": 600,
+            "step": 1,
+            "default": "30",
+            "suffix": "seconds",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSOffSeconds": {
+            "name": "RSOffSeconds",
+            "description": "Play For",
+            "tip": "How long the speaker stays on per press.",
+            "type": "number",
+            "min": 10,
+            "max": 3600,
+            "step": 1,
+            "default": "300",
+            "suffix": "seconds",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSShowStopGrace": {
+            "name": "RSShowStopGrace",
+            "description": "Show-Stopped Grace Period",
+            "tip": "When the master stops playing, wait this long before turning the speaker off, so the short gap between songs does not cut it off.",
+            "type": "number",
+            "min": 0,
+            "max": 120,
+            "step": 1,
+            "default": "5",
+            "suffix": "seconds",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSMasterHost": {
+            "name": "RSMasterHost",
+            "description": "Master Address Override",
+            "tip": "Normally blank: on a remote, the plugin finds the master automatically from MultiSync and asks it whether the show is playing. Only enter an IP address or host name here to use a different FPP than the one MultiSync reports.",
+            "type": "text",
+            "size": 24,
+            "maxlength": 64,
+            "default": "",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSReceiverEnabled": {
+            "name": "RSReceiverEnabled",
+            "description": "Control FM Receiver",
+            "tip": "Send volume commands to the Si4703 FM receiver sketch over USB serial.",
+            "type": "checkbox",
+            "default": "1",
+            "children": {
+                "1": [
+                    "RSSerialPort",
+                    "RSSerialBaud",
+                    "RSTuneFreq",
+                    "RSFreqUnits"
+                ]
+            },
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSSerialPort": {
+            "name": "RSSerialPort",
+            "description": "Serial Port",
+            "tip": "The Arduino's USB serial port. The by-id names stay the same when other USB devices are plugged in. Reload the page after plugging the Arduino in.",
+            "type": "select",
+            "optionsURL": "api/plugin/fpp-remote-speaker/serialports",
+            "default": "",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSSerialBaud": {
+            "name": "RSSerialBaud",
+            "description": "Baud Rate",
+            "tip": "Must match Serial.begin() in the Arduino sketch (9600 in the bundled sketch).",
+            "type": "select",
+            "default": "9600",
+            "options": {
+                "9600": "9600",
+                "19200": "19200",
+                "38400": "38400",
+                "57600": "57600",
+                "115200": "115200"
+            },
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSTuneFreq": {
+            "name": "RSTuneFreq",
+            "description": "Tune To (MHz)",
+            "tip": "Optional. The show's FM frequency, e.g. 101.1. Sent to the receiver each time it connects. Leave blank to keep the station the sketch starts on.",
+            "type": "text",
+            "size": 6,
+            "maxlength": 6,
+            "default": "",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSFreqUnits": {
+            "name": "RSFreqUnits",
+            "description": "Sketch Frequency Units",
+            "tip": "How the sketch's 'f' command expects the frequency. The presets in the bundled sketch (961, 1011) use 100 kHz steps; the stock radio library uses 10 kHz steps (10110).",
+            "type": "select",
+            "default": "100",
+            "options": {
+                "100 kHz steps (101.1 MHz = 1011)": "100",
+                "10 kHz steps (101.1 MHz = 10110)": "10"
+            },
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSMirrorVolume": {
+            "name": "RSMirrorVolume",
+            "description": "Mirror State to FPP Volume",
+            "tip": "Set this FPP's own volume to 0 while the speaker is off and to the window's volume while it is on, so a remote status display can show the speaker state.",
+            "type": "checkbox",
+            "default": "1",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSButtonEffect": {
+            "name": "RSButtonEffect",
+            "description": "Button-Ready Effect",
+            "tip": "Effect (.eseq) looped in the background while the speaker can be turned on, for example to light up the button. Stopped while the speaker is on.",
+            "type": "select",
+            "optionsURL": "api/effects",
+            "optionCanBeBlank": true,
+            "default": "",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSDonationEffect": {
+            "name": "RSDonationEffect",
+            "description": "Donation Thank-You Effect",
+            "tip": "Effect played once when the Remote Speaker - Donation command runs. Leave blank for none.",
+            "type": "select",
+            "optionsURL": "api/effects",
+            "optionCanBeBlank": true,
+            "default": "",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSHistoryDays": {
+            "name": "RSHistoryDays",
+            "description": "Keep Press Times For",
+            "tip": "Each press is kept this many days, then deleted automatically. Daily totals are kept for a year.",
+            "type": "number",
+            "min": 1,
+            "max": 365,
+            "step": 1,
+            "default": "30",
+            "suffix": "days",
+            "restart": 0,
+            "reboot": 0
+        },
+        "RSDebug": {
+            "name": "RSDebug",
+            "description": "Debug Logging",
+            "tip": "Write detailed state changes to plugin-fpp-remote-speaker.log.",
+            "type": "checkbox",
+            "default": "0",
+            "restart": 0,
+            "reboot": 0
+        }
+    }
+}

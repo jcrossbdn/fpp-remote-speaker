@@ -1,23 +1,74 @@
 {
     "repoName": "fpp-remote-speaker",
-    "name": "Remote Speaker Plugin",
+    "name": "Remote Speaker",
     "author": "Jason Cross (jcross)",
-    "description": "This plugin allows you to control a speaker with a push button using a remote fpp instance hooked up to an external speaker system.",
+    "description": "Turns on a remote speaker when a visitor presses a button. The button is wired to a GPIO input and mapped to this plugin's FPP command. The speaker is fed by an Si4703 FM receiver on an Arduino that tunes the show's own broadcast. It only turns on while the show is playing and during the times you allow, then turns off after a set number of songs or seconds. Button presses are kept on this device for 30 days.",
     "homeURL": "https://github.com/jcrossbdn/fpp-remote-speaker",
     "srcURL": "https://github.com/jcrossbdn/fpp-remote-speaker.git",
     "bugURL": "https://github.com/jcrossbdn/fpp-remote-speaker/issues",
+    "allowUpdates": 1,
+    "releaseNotesStyle": "gitHistory",
+    "privacy": {
+        "summary": "Turns on a speaker when a visitor presses a button. It keeps the time of each press on this device for 30 days, and asks the master FPP this remote syncs to whether the show is playing.",
+        "sends": [
+            {
+                "to": "http://the master FPP this remote syncs to",
+                "what": "status requests only; nothing about visitors",
+                "why": "to know when the show is playing and which song is on",
+                "alwaysOn": true
+            }
+        ],
+        "collects": [
+            {
+                "what": "the time of each button press and whether the speaker turned on",
+                "about": "visitors",
+                "keptDays": 30,
+                "canDelete": true,
+                "where": "plugindata/fpp-remote-speaker/"
+            },
+            {
+                "what": "daily totals of button presses (counts only)",
+                "about": "visitors",
+                "keptDays": 365,
+                "canDelete": true,
+                "where": "plugindata/fpp-remote-speaker/"
+            }
+        ],
+        "sensors": [
+            {
+                "type": "gpio-input",
+                "stored": true
+            }
+        ],
+        "remoteAccess": "none",
+        "systemChanges": [
+            {
+                "kind": "core-settings",
+                "what": "sets this FPP's volume to 0 or the speaker's volume when Mirror State to FPP Volume is on (default on)"
+            }
+        ],
+        "closedCode": false,
+        "other": "The FM receiver only receives; nothing is broadcast. The operator can keep press times 1 to 365 days. Like FPP's own pages, anyone who can open this FPP's web interface can trigger the speaker or delete the press history."
+    },
+    "dependencies": {
+        "packages": [
+            "python3-serial"
+        ]
+    },
     "versions": [
         {
-            "minFPPVersion": "7.0",
-            "maxFPPVersion": "7.99",
-            "branch": "master",
-            "sha": "",
-        },
-        {
-            "minFPPVersion": "8.0",
+            "minFPPVersion": "8.4",
             "maxFPPVersion": "0",
             "branch": "master",
             "sha": "",
+            "platforms": [
+                "Raspberry Pi",
+                "BeagleBone Black",
+                "BeagleBone 64",
+                "Armbian",
+                "Debian",
+                "Ubuntu"
+            ]
         }
     ]
 }

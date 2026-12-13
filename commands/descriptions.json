@@ -1,0 +1,36 @@
+[
+    {
+        "name": "Remote Speaker - Button Press",
+        "description": "A visitor pressed the music button. Map this to the button's GPIO input (falling edge) on the GPIO Inputs page. Turns the speaker on if the show is playing and the time is inside an allowed window.",
+        "script": "button.sh",
+        "args": []
+    },
+    {
+        "name": "Remote Speaker - Donation",
+        "description": "The donation box sensor was triggered. Records it and plays the thank-you effect if one is set.",
+        "script": "donation.sh",
+        "args": []
+    },
+    {
+        "name": "Remote Speaker - Off",
+        "description": "Turn the remote speaker off now.",
+        "script": "off.sh",
+        "args": []
+    },
+    {
+        "name": "Remote Speaker - Test On",
+        "description": "Turn the remote speaker on for a few seconds, ignoring the show and the schedule. For testing the receiver and amplifier.",
+        "script": "test_on.sh",
+        "args": [
+            {
+                "name": "seconds",
+                "type": "int",
+                "description": "Seconds",
+                "optional": false,
+                "min": 5,
+                "max": 600,
+                "default": "30"
+            }
+        ]
+    }
+]
