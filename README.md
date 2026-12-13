@@ -68,6 +68,7 @@ Requires FPP 8.4 or later (built for FPP 10; on FPP 8 and 9, restart FPPD after 
 | Remote Speaker - Button Press | A visitor pressed the button. |
 | Remote Speaker - Donation | The donation sensor fired. It's recorded, and the thank-you effect plays if one is set. |
 | Remote Speaker - Off | Turns the speaker off now. |
+| Remote Speaker - On Until Show Ends | Turns it on and keeps it on until the show stops, ignoring the song/time limit and the allowed times. The next show uses the normal rules. |
 | Remote Speaker - Test On (seconds) | Turns it on for a few seconds, ignoring the show and the schedule. |
 
 ## Files
