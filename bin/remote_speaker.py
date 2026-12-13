@@ -50,6 +50,8 @@ POLL_SECONDS = 1.0
 REQUEST_MAX_AGE = 15        # a press older than this (helper was down) is not acted on
 TOTALS_DAYS = 366
 RECEIVER_MAX_LEVEL = 15     # Si4703 volume range in the sketch is 0..15
+STARTUP_WAIT = 10           # seconds to wait for the sketch after opening the port (as v1)
+REPLY_WAIT = 5              # seconds to wait for the reply to each command
 MASTER_TIMEOUT = 1.5        # seconds to wait for the master before using our own status
 MASTER_RETRY = 5            # seconds between retries while the master is unreachable
 MASTER_HOLD = 20            # a master that was playing is assumed still playing this long if it stops answering
@@ -66,7 +68,7 @@ DEFAULTS = {
     "RSSerialPort": "",
     "RSSerialBaud": "9600",
     "RSTuneFreq": "",
-    "RSFreqUnits": "100",
+    "RSFreqUnits": "10",
     "RSMirrorVolume": "1",
     "RSButtonEffect": "",
     "RSDonationEffect": "",
@@ -136,6 +138,22 @@ def effect_key(name):
     """FPP lists running effects without .eseq; settings may have it."""
     name = str(name or "").strip()
     return name[:-5] if name.lower().endswith(".eseq") else name
+
+
+def parse_dial_mhz(text):
+    """FM frequency as on a dial ("104.1"). Also accepts the forms people type
+    from the sketch's presets ("1041" = 100 kHz steps, "10410" = 10 kHz
+    steps). Returns MHz rounded to 0.01, or None if it isn't an FM frequency."""
+    s = str(text or "").strip().lower().replace("mhz", "").replace("fm", "").strip()
+    try:
+        v = float(s)
+    except ValueError:
+        return None
+    for scale in (1, 10, 100):
+        mhz = v / scale
+        if 76.0 <= mhz <= 108.0:
+            return round(mhz, 2)
+    return None
 
 
 def hhmm_to_minutes(text):
@@ -214,17 +232,15 @@ class Config:
             self.serial_port = ""
         self.serial_baud = to_int(raw["RSSerialBaud"], 9600, 1200, 1000000)
         self.tune_value = None
-        freq = raw["RSTuneFreq"].strip()
-        if freq:
-            try:
-                mhz = float(freq)
-                if 76.0 <= mhz <= 108.0:
-                    step = 10 if raw["RSFreqUnits"] == "10" else 100
-                    self.tune_value = int(round(mhz * 1000 / step))
-                else:
-                    log.warning("ignoring tune frequency %s MHz (outside 76-108)", freq)
-            except ValueError:
-                log.warning("ignoring tune frequency %r (not a number)", freq)
+        self.tune_mhz = parse_dial_mhz(raw["RSTuneFreq"])
+        if self.tune_mhz is not None:
+            # The sketch's "f" command takes a whole number. v1 sent MHz x 100
+            # (10 kHz steps: 104.1 MHz -> f10410), which is the default; the
+            # other choice is 100 kHz steps (104.1 MHz -> f1041).
+            step = 100 if raw["RSFreqUnits"] == "100" else 10
+            self.tune_value = int(round(self.tune_mhz * 1000 / step))
+        elif raw["RSTuneFreq"].strip():
+            log.warning("ignoring tune frequency %r: enter it as on an FM dial, e.g. 104.1", raw["RSTuneFreq"])
         self.mirror_volume = raw["RSMirrorVolume"] == "1"
         self.button_effect = raw["RSButtonEffect"].strip()
         self.donation_effect = raw["RSDonationEffect"].strip()
@@ -362,6 +378,10 @@ class Receiver(threading.Thread):
         self.baud = 9600
         self.enabled = False
         self.tune_value = None
+        self.tune_sent = None       # last "f" command sent, e.g. "f10410"
+        self._rx = b""
+        self._need_init = False
+        self.station = None         # what the sketch reports it tuned to
         self.wanted = 0
         self.sent = None
         self.reported = None
@@ -402,6 +422,8 @@ class Receiver(threading.Thread):
                 "level": self.reported if self.reported is not None else self.sent,
                 "wanted": self.wanted,
                 "error": self.error,
+                "tuneSent": self.tune_sent,
+                "station": self.station,
             }
 
     def _set_error(self, msg):
@@ -440,44 +462,40 @@ class Receiver(threading.Thread):
                 self.wake.wait(5)
                 self.wake.clear()
 
+    # The serial protocol below matches plugin v1's radioCommand(), which is
+    # what the deployed Arduino sketch was built against:
+    #  - commands end with a carriage return ("\r");
+    #  - after opening the port (which restarts most Arduinos) wait up to 10 s
+    #    for the sketch's first JSON line ({"radio":"ready"});
+    #  - send one command at a time and wait for its one-line JSON reply
+    #    before sending the next (v1 waited up to 10 s);
+    #  - start-up order: tune ("f" + MHz x 100 by default), then "v0";
+    #  - volume is only sent when it changes.
     def _session(self, port, baud, gen):
         ser = self.serial_mod.Serial(port, baud, timeout=0.2)
+        self._rx = b""
         try:
-            log.info("FM receiver: opened %s at %d baud", port, baud)
-            # Opening the port resets most Arduinos; the sketch prints
-            # {"radio":"ready"} when it has booted. Don't wait forever for it,
-            # in case the board does not reset.
-            deadline = time.monotonic() + 5
-            buf = b""
-            ready = False
-            while time.monotonic() < deadline and not self.stopping and not ready:
-                buf += ser.read(64)
-                ready = b'"ready"' in buf
+            log.info("FM receiver: opened %s at %d baud; waiting for the sketch to start", port, baud)
+            if self._wait_json(ser, STARTUP_WAIT) is None:
+                log.info("FM receiver: no start-up message from the sketch after %ds; carrying on", STARTUP_WAIT)
             with self.lock:
                 self.connected = True
                 self.error = None
-            self._on_ready(ser)
-            buf = b""
-            last_send = time.monotonic()
+            self._init_radio(ser)
             while not self.stopping:
                 with self.lock:
                     if gen != self.config_gen:
                         return  # settings changed: reconnect with the new ones
                     wanted = self.wanted
-                if wanted != self.sent or time.monotonic() - last_send > 60:
-                    # Re-assert once a minute so a receiver that reset on its own
-                    # (brown-out, cable wiggle) comes back to the right level.
-                    self._send(ser, "v%d" % wanted)
+                if self._need_init:
+                    self._init_radio(ser)
+                elif wanted != self.sent:
+                    self._command(ser, "v%d" % wanted)
                     with self.lock:
                         self.sent = wanted
-                    last_send = time.monotonic()
-                chunk = ser.read(128)
-                if chunk:
-                    buf += chunk
-                    while b"\n" in buf:
-                        line, buf = buf.split(b"\n", 1)
-                        self._handle_line(ser, line.decode("ascii", "replace").strip())
-                else:
+                for line in self._read_lines(ser):
+                    self._handle_line(line)
+                if not self._rx:
                     self.wake.wait(0.3)
                     self.wake.clear()
         finally:
@@ -486,31 +504,76 @@ class Receiver(threading.Thread):
             except Exception:
                 pass
 
-    def _on_ready(self, ser):
+    def _init_radio(self, ser):
+        """Tune (if a station is set), then send the current level, as v1 did."""
+        self._need_init = False
         with self.lock:
             tune = self.tune_value
-            self.sent = None  # force the level to be sent again
+            wanted = self.wanted
+            self.sent = None
         if tune:
-            self._send(ser, "f%d" % tune)
+            cmd = "f%d" % tune
+            with self.lock:
+                self.tune_sent = cmd
+                self.station = None   # filled in by the sketch's reply
+            log.info("FM receiver: tuning with %s", cmd)
+            self._command(ser, cmd)
+        self._command(ser, "v%d" % wanted)
+        with self.lock:
+            self.sent = wanted
 
-    def _send(self, ser, cmd):
-        ser.write((cmd + "\n").encode("ascii"))
+    def _command(self, ser, cmd):
+        """Send one command and wait for its JSON reply (or time out)."""
+        ser.flush()
+        ser.write((cmd + "\r").encode("ascii"))
         ser.flush()
         log.debug("FM receiver <- %s", cmd)
+        if self._wait_json(ser, REPLY_WAIT) is None:
+            log.warning("FM receiver: no reply to %s within %ds", cmd, REPLY_WAIT)
 
-    def _handle_line(self, ser, line):
+    def _read_lines(self, ser):
+        """Complete lines received so far (the sketch ends lines with \r\n)."""
+        chunk = ser.read(128)
+        if chunk:
+            self._rx += chunk
+        lines = []
+        while b"\n" in self._rx:
+            line, self._rx = self._rx.split(b"\n", 1)
+            lines.append(line.decode("ascii", "replace").strip())
+        return lines
+
+    def _wait_json(self, ser, seconds):
+        """Read until a line containing a JSON object arrives; handle it and
+        return it. None on timeout."""
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline and not self.stopping:
+            for line in self._read_lines(ser):
+                is_json = "{" in line and "}" in line
+                self._handle_line(line)
+                if is_json:
+                    return line
+        return None
+
+    def _handle_line(self, line):
         if not line:
             return
         log.debug("FM receiver -> %s", line)
         try:
-            msg = json.loads(line)
+            msg = json.loads(line[line.index("{"):line.rindex("}") + 1])
         except ValueError:
             return
         if not isinstance(msg, dict):
             return
-        if msg.get("radio") == "ready":
+        if msg.get("radio") == "ready" and self.connected:
+            # The sketch started again on its own (reset, brown-out): it is back
+            # on its default station at volume 0, so tune and restore.
             log.info("FM receiver restarted; tuning and restoring volume")
-            self._on_ready(ser)
+            self._need_init = True
+        if "station" in msg:
+            station = str(msg["station"]).strip()
+            with self.lock:
+                self.station = station
+            log.info("FM receiver reports it is tuned to %s", station)
         if "volume" in msg:
             with self.lock:
                 self.reported = to_int(msg["volume"], None, 0, RECEIVER_MAX_LEVEL)
@@ -875,7 +938,8 @@ class Speaker:
 
     def apply_outputs(self):
         pct = self.volume if self.on else 0
-        self.receiver.set_level(round(pct * RECEIVER_MAX_LEVEL / 100.0))
+        # Same mapping as v1: floor(pct * 15 / 100), so 95% -> 14, 60% -> 9.
+        self.receiver.set_level(pct * RECEIVER_MAX_LEVEL // 100)
         self.sync_fpp_volume()
         self.update_effect()
 
