@@ -1,7 +1,6 @@
 <?php
 // One entry per menu area (PLUGIN_GUIDELINES.md 9.1). Both open the same
-// page; the status entry lands on the live status tab, the content entry on
-// the settings tab.
+// page on its Status tab.
 $menuEntries = array(
     array(
         'text' => 'Remote Speaker',
@@ -11,7 +10,7 @@ $menuEntries = array(
     array(
         'text' => 'Remote Speaker',
         'type' => 'content',
-        'page' => 'remote-speaker.php&tab=settings',
+        'page' => 'remote-speaker.php&tab=status',
     ),
 );
 
