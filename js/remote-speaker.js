@@ -257,7 +257,8 @@
         var p = st && st.lastPress;
         if (!p) { $('#rsLastPress').text('None since the helper started'); return; }
         var lab = RESULT_LABELS[p.result] || [p.result, 'text-bg-secondary'];
-        $('#rsLastPress').html(esc(fmtTime(p.t)) + ' <span class="badge ' + lab[1] + '">' + esc(lab[0]) + '</span>');
+        $('#rsLastPress').html(esc(fmtTime(p.t)) + ' <span class="badge ' + lab[1] + '">' + esc(lab[0]) + '</span>' +
+            (p.simulated ? ' <span class="small text-body-secondary">(test from this page, not recorded)</span>' : ''));
     }
 
     function effectKey(name) { return String(name || '').replace(/\.eseq$/i, ''); }
@@ -532,7 +533,15 @@
         });
         $('.rs-goto').on('click', function (e) { e.preventDefault(); showTab($(this).data('tab')); });
 
-        $('#rsBtnPress').on('click', function () { runCommand('Remote Speaker - Button Press', [], 'Button press sent'); });
+        $('#rsBtnPress').on('click', function () {
+            $.ajax({ url: API + '/press', method: 'POST', timeout: 10000 }).done(function () {
+                $.jGrowl('Test press sent (not recorded in Activity)', { themeState: 'success' });
+                setTimeout(refreshStatus, 1500);
+            }).fail(function (xhr) {
+                var msg = (xhr.responseJSON && xhr.responseJSON.message) || xhr.statusText;
+                $.jGrowl('Test press failed: ' + msg, { themeState: 'danger' });
+            });
+        });
         $('#rsBtnShowOn').on('click', function () {
             runCommand('Remote Speaker - On Until Show Ends', [], 'Speaker on until the show ends');
         });
