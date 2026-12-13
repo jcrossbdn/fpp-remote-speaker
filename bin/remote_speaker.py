@@ -132,6 +132,12 @@ def to_int(value, default, lo, hi):
     return max(lo, min(hi, v))
 
 
+def effect_key(name):
+    """FPP lists running effects without .eseq; settings may have it."""
+    name = str(name or "").strip()
+    return name[:-5] if name.lower().endswith(".eseq") else name
+
+
 def hhmm_to_minutes(text):
     """'17:30' / '1730' / 1730 -> minutes after midnight; '24:00' -> 1440."""
     s = str(text).strip().replace(":", "")
@@ -631,6 +637,8 @@ class Speaker:
         self.window = None
         self.effect_running = None  # name of the effect we started
         self.effect_assert = 0.0
+        self.effects_checked = -1e9
+        self.running_effects = None
         self.fpp_volume_set = None
         self.last_press = None
         self.state_written = None
@@ -880,19 +888,48 @@ class Speaker:
             else:
                 self.volume_retry_at = time.monotonic() + 10
 
+    def refresh_running_effects(self, now):
+        """Names of the effects FPP is running, whoever started them (every
+        few seconds; None if FPP didn't answer)."""
+        if now - self.effects_checked < 3:
+            return
+        self.effects_checked = now
+        r = self.fpp.get("/fppd/effects")
+        if isinstance(r, dict) and isinstance(r.get("runningEffects"), list):
+            self.running_effects = {effect_key(e.get("name")) for e in r["runningEffects"] if isinstance(e, dict)}
+        else:
+            self.running_effects = None
+
     def update_effect(self):
+        """The button-ready effect runs while the speaker can be turned on:
+        button enabled, speaker off, show playing (counting the short gap
+        between songs) and inside an allowed window. Otherwise it is stopped,
+        even if something other than this plugin started it."""
         cfg = self.cfg
-        want = cfg.button_effect if (cfg.enabled and not self.on and self.show_playing
-                                     and self.window is not None and cfg.button_effect) else None
+        name = effect_key(cfg.button_effect)
+        want = name if (name and cfg.enabled and not self.on and self.show_active()
+                        and self.window is not None) else None
+        now = time.monotonic()
+        self.refresh_running_effects(now)
+
         if self.effect_running and self.effect_running != want:
             self.fpp.command("Effect Stop", self.effect_running)
+            if self.running_effects is not None:
+                self.running_effects.discard(self.effect_running)
             self.effect_running = None
-        now = time.monotonic()
-        if want and (self.effect_running != want or now - self.effect_assert > 30):
+        if name and want is None and self.running_effects and name in self.running_effects:
+            log.info("stopping %s: it was started elsewhere, but the speaker can't be turned on right now", name)
+            self.fpp.command("Effect Stop", name)
+            self.running_effects.discard(name)
+
+        missing = self.running_effects is not None and want not in self.running_effects
+        if want and (self.effect_running != want or missing or now - self.effect_assert > 30):
             # loop, background, and only if it is not already running: safe to
             # repeat, and it brings the effect back if something stopped it.
             if self.fpp.command("Effect Start", want, 0, "true", "true", "true"):
                 self.effect_running = want
+                if self.running_effects is not None:
+                    self.running_effects.add(want)
             self.effect_assert = now
 
     def shutdown(self):
@@ -911,6 +948,10 @@ class Speaker:
         state = {
             "pid": os.getpid(),
             "fppOnline": self.fpp_online,
+            # The helper's own clock decides the allowed times; the page uses
+            # this to draw "now" in the FPP's time and spot a wrong time zone.
+            "utcOffset": time.localtime().tm_gmtoff,
+            "tzName": time.strftime("%Z"),
             "showSource": self.show_source,
             "masterHost": self.master_host,
             "masterName": self.discovered_name if self.master_auto else "",
