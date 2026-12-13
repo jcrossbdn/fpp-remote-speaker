@@ -9,6 +9,7 @@ function getEndpointsfppremotespeaker()
         array('method' => 'GET', 'endpoint' => 'status', 'callback' => 'fppremotespeaker_status'),
         array('method' => 'GET', 'endpoint' => 'history', 'callback' => 'fppremotespeaker_history'),
         array('method' => 'POST', 'endpoint' => 'history/clear', 'callback' => 'fppremotespeaker_history_clear'),
+        array('method' => 'POST', 'endpoint' => 'press', 'callback' => 'fppremotespeaker_test_press'),
         array('method' => 'GET', 'endpoint' => 'serialports', 'callback' => 'fppremotespeaker_serialports'),
         array('method' => 'GET', 'endpoint' => 'show', 'callback' => 'fppremotespeaker_show'),
     );
@@ -110,6 +111,27 @@ function fppremotespeaker_history_clear()
         }
     }
     return json(array('status' => 'OK', 'message' => 'History cleared.'));
+}
+
+// POST /api/plugin/fpp-remote-speaker/press
+// The page's Press Button: the same rules as the real button, but the helper
+// does not record it in the press history or daily totals. (The real button
+// uses the Remote Speaker - Button Press FPP command.)
+function fppremotespeaker_test_press()
+{
+    if (!fppremotespeaker_helper_pid()) {
+        http_response_code(503);
+        return json(array('status' => 'ERROR', 'message' => 'The Remote Speaker helper is not running.'));
+    }
+    $reqDir = fppremotespeaker_datadir() . '/requests';
+    $now = microtime(true);
+    $name = sprintf('%s/%.6f-press.json', $reqDir, $now);
+    $body = json_encode(array('action' => 'press', 'time' => $now, 'simulated' => true));
+    if (@file_put_contents($name . '.tmp', $body) === false || !@rename($name . '.tmp', $name)) {
+        http_response_code(500);
+        return json(array('status' => 'ERROR', 'message' => 'Could not reach the helper (is ' . $reqDir . ' writable by fpp?)'));
+    }
+    return json(array('status' => 'OK', 'message' => 'Test press sent.'));
 }
 
 // GET /api/plugin/fpp-remote-speaker/serialports
