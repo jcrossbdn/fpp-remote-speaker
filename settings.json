@@ -183,11 +183,11 @@
         },
         "RSTuneFreq": {
             "name": "RSTuneFreq",
-            "description": "Tune To (MHz)",
-            "tip": "Optional. The show's FM frequency, e.g. 101.1. Sent to the receiver each time it connects. Leave blank to keep the station the sketch starts on.",
+            "description": "Tune To (FM dial)",
+            "tip": "Optional. The show's station as it appears on an FM dial, e.g. 104.1. Sent to the receiver each time it connects. Leave blank to keep the station the sketch starts on.",
             "type": "text",
-            "size": 6,
-            "maxlength": 6,
+            "size": 8,
+            "maxlength": 10,
             "default": "",
             "restart": 0,
             "reboot": 0
@@ -195,12 +195,12 @@
         "RSFreqUnits": {
             "name": "RSFreqUnits",
             "description": "Sketch Frequency Units",
-            "tip": "How the sketch's 'f' command expects the frequency. The presets in the bundled sketch (961, 1011) use 100 kHz steps; the stock radio library uses 10 kHz steps (10110).",
+            "tip": "How the Arduino sketch's 'f' command expects the frequency. Plugin v1 sent the MHz x 100 (f10410 for 104.1), so that's the default. The Status tab shows the station the receiver reports back, so you can tell if this is right.",
             "type": "select",
-            "default": "100",
+            "default": "10",
             "options": {
-                "100 kHz steps (101.1 MHz = 1011)": "100",
-                "10 kHz steps (101.1 MHz = 10110)": "10"
+                "MHz x 100 (104.1 = f10410, as plugin v1 sent)": "10",
+                "MHz x 10 (104.1 = f1041)": "100"
             },
             "restart": 0,
             "reboot": 0
