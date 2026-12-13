@@ -24,6 +24,8 @@
     var savedWindows = [];
     var editWindows = [];
     var historyTimer = null;
+    var lastState = null;
+    var runningEffects = null;  // names from FPP's /api/fppd/effects, or null if unknown
 
     function esc(s) {
         return $('<div>').text(s === undefined || s === null ? '' : String(s)).html();
@@ -109,11 +111,18 @@
             renderWindow(st);
             renderReceiver(st);
             renderLastPress(st);
-            renderEffect(st);
+            lastState = st;
+            renderEffect();
         }).fail(function () {
             $('#rsSpeakerState').text('Unknown');
             $('#rsSpeakerDetail').text('Could not reach the plugin API.');
         });
+        // What is really running on this FPP, whoever started it.
+        $.getJSON('api/fppd/effects').done(function (r) {
+            runningEffects = $.map((r && r.runningEffects) || [], function (e) { return effectKey(e.name); });
+        }).fail(function () {
+            runningEffects = null;
+        }).always(renderEffect);
         $.getJSON(API + '/show').done(renderShow).fail(function () {
             $('#rsShowState').text('FPP not responding');
             $('#rsShowSong, #rsShowTimes').text('');
@@ -251,18 +260,24 @@
         $('#rsLastPress').html(esc(fmtTime(p.t)) + ' <span class="badge ' + lab[1] + '">' + esc(lab[0]) + '</span>');
     }
 
-    function renderEffect(st) {
-        var name = setting('RSButtonEffect', '');
-        if (!st) { $('#rsEffectState').text('Unknown'); return; }
-        if (st.buttonEffect) {
-            $('#rsEffectState').html('<i class="fas fa-lightbulb text-warning"></i> Looping <strong>' + esc(st.buttonEffect) + '</strong>');
-        } else if (!name) {
-            $('#rsEffectState').text('No button-ready effect set');
-        } else {
-            var why = st.speakerOn ? 'speaker is on' : (!st.showPlaying ? 'show not playing' :
-                (!st.enabled ? 'button disabled' : 'outside allowed times'));
-            $('#rsEffectState').html('<i class="far fa-lightbulb text-body-secondary"></i> ' + esc(name) + ' is off (' + why + ')');
+    function effectKey(name) { return String(name || '').replace(/\.eseq$/i, ''); }
+
+    function renderEffect() {
+        var st = lastState;
+        // The Settings tab saves on change, so prefer its current value.
+        var $sel = $('#RSButtonEffect');
+        var name = effectKey($sel.length ? $sel.val() : setting('RSButtonEffect', ''));
+        var $out = $('#rsEffectState');
+        if (!name) { $out.text('No button-ready effect set'); return; }
+        var running = runningEffects ? runningEffects.indexOf(name) >= 0 : !!(st && st.buttonEffect);
+        if (running) {
+            $out.html('<i class="fas fa-lightbulb text-warning"></i> On: <strong>' + esc(name) + '</strong> is running' +
+                (st && !st.buttonEffect ? ' <span class="small text-body-secondary">(started outside this plugin)</span>' : ''));
+            return;
         }
+        var why = !st ? 'helper not running' : (st.speakerOn ? 'speaker is on' : (!st.showPlaying ? 'show not playing' :
+            (!st.enabled ? 'button disabled' : (!st.window ? 'outside allowed times' : 'starting'))));
+        $out.html('<i class="far fa-lightbulb text-body-secondary"></i> Off: ' + esc(name) + ' is not running (' + why + ')');
     }
 
     // -------------------------------------------------------------- timeline
