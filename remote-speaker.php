@@ -52,6 +52,9 @@ $rsIcons = array('status' => 'fa-gauge-high', 'schedule' => 'fa-clock', 'setting
                                     <button type="button" class="btn btn-primary" id="rsBtnPress" title="Runs the Remote Speaker - Button Press command, exactly as the real button does">
                                         <i class="fas fa-hand-pointer"></i> Press Button
                                     </button>
+                                    <button type="button" class="btn btn-outline-success" id="rsBtnShowOn" title="Stay on until the show stops, ignoring the song/time limit and the allowed times">
+                                        <i class="fas fa-infinity"></i> On Until Show Ends
+                                    </button>
                                     <button type="button" class="btn btn-outline-secondary" id="rsBtnTest" title="Turn the speaker on for 30 seconds, ignoring the show and the schedule">
                                         <i class="fas fa-volume-high"></i> Test 30s
                                     </button>
