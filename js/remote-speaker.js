@@ -136,7 +136,9 @@
             $icon.html('<i class="fas fa-volume-high text-success"></i>');
             $('#rsSpeakerState').html('On <span class="fs-6 text-body-secondary">' + esc(st.volume) + '% (level ' +
                 rxLevel(st.volume) + '/' + RX_MAX + ')</span>');
-            if (st.mode === 'songs') {
+            if (st.mode === 'show') {
+                detail = 'Stays on until the show stops (override)';
+            } else if (st.mode === 'songs') {
                 if (st.songsPlayed < 1) {
                     detail = 'Finishing this song (bonus), then ' + st.songsLimit + ' more';
                 } else {
@@ -516,6 +518,9 @@
         $('.rs-goto').on('click', function (e) { e.preventDefault(); showTab($(this).data('tab')); });
 
         $('#rsBtnPress').on('click', function () { runCommand('Remote Speaker - Button Press', [], 'Button press sent'); });
+        $('#rsBtnShowOn').on('click', function () {
+            runCommand('Remote Speaker - On Until Show Ends', [], 'Speaker on until the show ends');
+        });
         $('#rsBtnTest').on('click', function () { runCommand('Remote Speaker - Test On', ['30'], 'Speaker on for 30 seconds'); });
         $('#rsBtnOff').on('click', function () { runCommand('Remote Speaker - Off', [], 'Speaker turned off'); });
 
