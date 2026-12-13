@@ -59,8 +59,13 @@ Flash `arduino/si4703_serial_radio/si4703_serial_radio.ino` to the Arduino
 that drives the Si4703, plug it into a USB port, and choose it under
 **Settings → FM Receiver → Serial Port**.
 
-- The plugin sends `v0`–`v15` to set the volume, and `v0` when the speaker is
-  off.
+- The plugin talks to it exactly as plugin v1 did:
+  - commands end with a carriage return;
+  - it waits for the sketch's start-up message, then sends one command at a
+    time, waiting for each JSON reply;
+  - it tunes with `f` + MHz × 100 (104.1 → `f10410`), then sets the volume with
+    `v0`–`v15`. A window's volume maps to `floor(percent × 15 / 100)`, and the
+    plugin sends `v0` when the speaker is off.
 - If the Arduino restarts, the plugin sets the volume (and the station, if
   you set **Tune To**) again.
 
@@ -148,8 +153,8 @@ other FPP command.
 | Control FM Receiver | on | Send volume commands to the Arduino sketch. |
 | Serial Port | none | The Arduino's USB port. Reload the page after plugging it in. |
 | Baud Rate | 9600 | Must match `Serial.begin()` in the sketch. |
-| Tune To (MHz) | blank | Optional station, e.g. 101.1, sent each time the receiver connects. |
-| Sketch Frequency Units | 100 kHz | The bundled sketch's presets use 100 kHz steps (101.1 MHz = 1011); the stock radio library uses 10 kHz steps (10110). |
+| Tune To (FM dial) | blank | Optional. The show's station as on a dial, e.g. 104.1, sent each time the receiver connects. `1041` or `10410` are also understood. The field shows the exact command it will send. |
+| Sketch Frequency Units | MHz × 100 | How the sketch's `f` command expects it: MHz × 100 (104.1 = `f10410`, what plugin v1 sent) or MHz × 10 (`f1041`). |
 | Mirror State to FPP Volume | on | Sets this FPP's volume to 0 while the speaker is off and to the window's volume while on, for status displays. |
 
 ### Lights
@@ -198,6 +203,13 @@ The allowed times follow this FPP's clock and time zone, not your browser's.
 A freshly imaged FPP is often on UTC. The **Allowed Times** card shows the
 FPP's time and warns when its time zone differs from your browser's. Set the
 time zone in FPP Settings, then click **Restart FPPD**.
+
+### The receiver doesn't tune to the station
+
+The **FM Receiver** card on the Status tab shows the command sent (e.g.
+`f1041`) and the station the Arduino reports back. If the reported station
+is wrong, for example 1041.0 MHz or 10.4 MHz, change **Sketch Frequency
+Units**. The receiver re-tunes within about 10 seconds.
 
 ### FM receiver "Not connected"
 
