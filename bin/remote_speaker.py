@@ -800,6 +800,19 @@ class Speaker:
         log.info("test: speaker on for %ds at %d%%", seconds, vol)
         self.turn_on("test", vol, seconds=seconds)
 
+    def show_on(self):
+        """Operator override: on now, and stays on until the show stops,
+        ignoring the songs/seconds limit and the allowed time windows."""
+        if not self.show_active():
+            log.info("On Until Show Ends ignored: the show is not playing")
+            if not self.on:
+                self.last_off_reason = "On Until Show Ends needs the show to be playing"
+            return
+        w = self.cfg.window_at(datetime.now())
+        vol = w["volume"] if w else max([x["volume"] for x in self.cfg.windows] or [80])
+        log.info("speaker on until the show ends (operator override)")
+        self.turn_on("show", vol)
+
     # ----- state changes -----
 
     def turn_on(self, mode, volume, songs_played=0, seconds=None):
@@ -833,6 +846,13 @@ class Speaker:
             self.turn_off("time is up")
         elif self.mode != "test" and not self.show_active():
             self.turn_off("the show stopped")
+        elif self.mode == "show":
+            # Override: only the show stopping (above) turns it off. Still
+            # follow the window volume while inside one.
+            if self.window is not None and self.window["volume"] != self.volume:
+                self.volume = self.window["volume"]
+                log.info("volume changed to %d%% for the new time window", self.volume)
+                self.apply_outputs()
         elif self.mode != "test" and self.window is None:
             self.turn_off("the allowed time window ended")
         elif self.mode != "test" and self.window["volume"] != self.volume:
@@ -1018,6 +1038,8 @@ def main():
                     speaker.turn_off("Remote Speaker - Off command")
                 elif action == "test_on" and not stale:
                     speaker.test_on(to_int(req.get("arg"), 30, 5, 600))
+                elif action == "show_on" and not stale:
+                    speaker.show_on()
             speaker.update_effect()
             speaker.sync_fpp_volume()
             history.purge(cfg.history_days)
