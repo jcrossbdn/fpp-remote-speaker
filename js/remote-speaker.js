@@ -53,7 +53,8 @@
         return (h * 60 + mm) % 1440;
     }
     function fromMinutes(m) { m = ((m % 1440) + 1440) % 1440; return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
-    function rxLevel(pct) { return Math.round(pct * RX_MAX / 100); }
+    // Same mapping as plugin v1 and the helper: floor(pct * 15 / 100).
+    function rxLevel(pct) { return Math.floor(pct * RX_MAX / 100); }
     function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
     function setting(name, dflt) {
         return (typeof pluginSettings !== 'undefined' && pluginSettings[name] !== undefined && pluginSettings[name] !== '')
@@ -272,6 +273,20 @@
         } else {
             $('#rsRxState').html('<i class="fas fa-plug-circle-xmark text-danger"></i> Not connected');
             $('#rsRxDetail').text(rx.error || rx.port || '');
+        }
+        var details = [];
+        if (rx.station) {
+            details.push('Tuned to <strong>' + esc(rx.station) + '</strong>' + (rx.tuneSent ? ' (sent ' + esc(rx.tuneSent) + ')' : ''));
+        } else if (rx.tuneSent) {
+            details.push('Sent ' + esc(rx.tuneSent) + ', no reply from the sketch yet');
+        }
+        if (rx.connected) {
+            var conf = (rx.level === null || rx.level === undefined) ? '?' : rx.level;
+            details.push('Volume ' + esc(conf) + '/' + RX_MAX + ' confirmed' +
+                (rx.wanted !== undefined && rx.wanted !== rx.level ? ' (sending v' + esc(rx.wanted) + ')' : ''));
+        }
+        if (details.length) {
+            $('#rsRxDetail').append($('<div class="mt-1">').html(details.join('<br>')));
         }
         var level = (rx.level === null || rx.level === undefined) ? 0 : rx.level;
         for (var i = 1; i <= RX_MAX; i++) {
@@ -549,6 +564,33 @@
         });
     }
 
+    // ------------------------------------------------------- tuning preview
+
+    // Same rules as the helper: dial format (104.1), or 1041 / 10410.
+    function parseDialMhz(text) {
+        var v = parseFloat(String(text || '').toLowerCase().replace('mhz', '').replace('fm', '').trim());
+        if (isNaN(v)) { return null; }
+        var scales = [1, 10, 100];
+        for (var i = 0; i < scales.length; i++) {
+            var mhz = v / scales[i];
+            if (mhz >= 76 && mhz <= 108) { return Math.round(mhz * 100) / 100; }
+        }
+        return null;
+    }
+
+    function updateTunePreview() {
+        var $in = $('#RSTuneFreq');
+        if (!$in.length) { return; }
+        var $p = $('#rsTunePreview');
+        if (!$p.length) { $p = $('<div id="rsTunePreview" class="small mt-1"></div>').insertAfter($in); }
+        var raw = $in.val();
+        if (!String(raw || '').trim()) { $p.html('<span class="text-body-secondary">Not tuning: the receiver stays on the sketch\'s start-up station.</span>'); return; }
+        var mhz = parseDialMhz(raw);
+        if (mhz === null) { $p.html('<span class="text-danger">Not an FM frequency. Enter it as on a dial, e.g. 104.1</span>'); return; }
+        var step = ($('#RSFreqUnits').val() || setting('RSFreqUnits', '10')) === '100' ? 100 : 10;
+        $p.html('<span class="text-body-secondary">' + mhz.toFixed(1) + ' MHz &rarr; sends <code>f' + Math.round(mhz * 1000 / step) + '</code></span>');
+    }
+
     // ------------------------------------------------------------------ init
 
     $(function () {
@@ -617,6 +659,9 @@
 
         $('#rsRefreshHistory').on('click', loadHistory);
         $('#rsClearHistory').on('click', clearHistory);
+
+        $(document).on('input change', '#RSTuneFreq, #RSFreqUnits', updateTunePreview);
+        updateTunePreview();
 
         loadSchedule();
         refreshStatus();
