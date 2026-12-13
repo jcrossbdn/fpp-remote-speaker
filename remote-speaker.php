@@ -49,7 +49,7 @@ $rsIcons = array('status' => 'fa-gauge-high', 'schedule' => 'fa-clock', 'setting
                                     </div>
                                 </div>
                                 <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <button type="button" class="btn btn-primary" id="rsBtnPress" title="Runs the Remote Speaker - Button Press command, exactly as the real button does">
+                                    <button type="button" class="btn btn-primary" id="rsBtnPress" title="Same rules as the real button, but not recorded in the Activity history or totals">
                                         <i class="fas fa-hand-pointer"></i> Press Button
                                     </button>
                                     <button type="button" class="btn btn-outline-success" id="rsBtnShowOn" title="Stay on until the show stops, ignoring the song/time limit and the allowed times">
