@@ -85,6 +85,7 @@ $rsIcons = array('status' => 'fa-gauge-high', 'schedule' => 'fa-clock', 'setting
                                 <div class="text-body-secondary small text-uppercase">Allowed Times</div>
                                 <div class="fs-5 fw-semibold" id="rsWindowState">&hellip;</div>
                                 <div class="small" id="rsWindowDetail"></div>
+                                <div class="small mt-1" id="rsFppClock"></div>
                                 <div class="rs-timeline rs-timeline-sm mt-2" id="rsStatusTimeline" aria-hidden="true"></div>
                             </div>
                         </div>
