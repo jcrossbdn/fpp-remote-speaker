@@ -57,7 +57,7 @@
     },
     "versions": [
         {
-            "minFPPVersion": "8.4",
+            "minFPPVersion": "10.0",
             "maxFPPVersion": "0",
             "branch": "master",
             "sha": "",
