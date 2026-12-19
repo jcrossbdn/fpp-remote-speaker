@@ -153,7 +153,10 @@
                     detail = 'Finishing this song (bonus), then ' + st.songsLimit + ' more';
                 } else {
                     detail = 'Song ' + st.songsPlayed + ' of ' + st.songsLimit +
-                        (st.songsPlayed >= st.songsLimit ? '; turns off when the next song starts' : '');
+                        (st.songsPlayed >= st.songsLimit ? '; turns off when the next sequence starts' : '');
+                }
+                if (st.ignoreShorter > 0) {
+                    detail += ' (sequences under ' + fmtDuration(st.ignoreShorter) + ' not counted)';
                 }
             } else {
                 detail = (st.mode === 'test' ? 'Test: ' : '') + 'turns off in ' + fmtDuration(st.offAt ? st.offAt - nowServer() : 0);
