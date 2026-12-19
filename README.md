@@ -137,7 +137,7 @@ other FPP command.
 | Turn Speaker Off After | Songs | After a number of songs, or after a fixed time. |
 | Songs to Play | 1 | Songs per press. The song playing when the button is pressed counts as the first. |
 | Short-Song Bonus | 30 s | If the current song has less than this left, it doesn't count, so the visitor also hears the next one. 0 turns this off. |
-| Don't Count Sequences Shorter Than | 0 (off) | Short in-between sequences (intros, interludes) under this length, entered as `m:ss`, don't count as songs. Once the visitor has heard their songs, the speaker still turns off when the next sequence starts, short or not. |
+| Don't Count Sequences Shorter Than | 0 (off) | Short in-between sequences (intros, interludes) shorter than the chosen time (0:05 to 3:00) don't count as songs. Once the visitor has heard their songs, the speaker still turns off when the next sequence starts, short or not. |
 | Play For | 300 s | How long the speaker stays on per press, in Seconds mode. |
 
 ### Show Detection
