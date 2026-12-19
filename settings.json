@@ -7,6 +7,7 @@
                 "RSOffMode",
                 "RSOffSongs",
                 "RSMinRemaining",
+                "RSIgnoreShorter",
                 "RSOffSeconds"
             ]
         },
@@ -66,7 +67,8 @@
             "children": {
                 "songs": [
                     "RSOffSongs",
-                    "RSMinRemaining"
+                    "RSMinRemaining",
+                    "RSIgnoreShorter"
                 ],
                 "seconds": [
                     "RSOffSeconds"
@@ -100,6 +102,38 @@
             "suffix": "seconds",
             "restart": 0,
             "reboot": 0
+        },
+        "RSIgnoreShorter": {
+            "name": "RSIgnoreShorter",
+            "description": "Don't Count Sequences Shorter Than",
+            "tip": "Short in-between sequences (intros, station IDs, interludes) shorter than this don't count as songs. Once the visitor has heard their songs, the speaker still turns off when the next sequence starts, short or not.",
+            "type": "select",
+            "default": "0",
+            "restart": 0,
+            "reboot": 0,
+            "options": {
+                "Off (count everything)": "0",
+                "0:05": "5",
+                "0:10": "10",
+                "0:15": "15",
+                "0:20": "20",
+                "0:25": "25",
+                "0:30": "30",
+                "0:35": "35",
+                "0:40": "40",
+                "0:45": "45",
+                "0:50": "50",
+                "0:55": "55",
+                "1:00": "60",
+                "1:15": "75",
+                "1:30": "90",
+                "1:45": "105",
+                "2:00": "120",
+                "2:15": "135",
+                "2:30": "150",
+                "2:45": "165",
+                "3:00": "180"
+            }
         },
         "RSOffSeconds": {
             "name": "RSOffSeconds",
