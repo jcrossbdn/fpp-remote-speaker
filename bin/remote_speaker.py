@@ -62,6 +62,7 @@ DEFAULTS = {
     "RSOffMode": "songs",
     "RSOffSongs": "1",
     "RSMinRemaining": "30",
+    "RSIgnoreShorter": "0",
     "RSOffSeconds": "300",
     "RSShowStopGrace": "5",
     "RSReceiverEnabled": "1",
@@ -140,6 +141,20 @@ def effect_key(name):
     return name[:-5] if name.lower().endswith(".eseq") else name
 
 
+def parse_duration(text):
+    """'0:45', '1:30', '45' (seconds) or blank -> seconds (0 = off); None if invalid."""
+    s = str(text or "").strip()
+    if not s:
+        return 0
+    parts = s.split(":")
+    if len(parts) > 3 or not all(p.strip().isdigit() for p in parts):
+        return None
+    secs = 0
+    for p in parts:
+        secs = secs * 60 + int(p)
+    return min(secs, 3600)
+
+
 def parse_dial_mhz(text):
     """FM frequency as on a dial ("104.1"). Also accepts the forms people type
     from the sketch's presets ("1041" = 100 kHz steps, "10410" = 10 kHz
@@ -213,6 +228,11 @@ class Config:
         self.off_mode = "seconds" if raw["RSOffMode"] == "seconds" else "songs"
         self.off_songs = to_int(raw["RSOffSongs"], 1, 1, 20)
         self.min_remaining = to_int(raw["RSMinRemaining"], 30, 0, 600)
+        self.ignore_shorter = parse_duration(raw["RSIgnoreShorter"])
+        if self.ignore_shorter is None:
+            log.warning("ignoring 'Don't Count Sequences Shorter Than' value %r: use m:ss, e.g. 0:45",
+                        raw["RSIgnoreShorter"])
+            self.ignore_shorter = 0
         self.off_seconds = to_int(raw["RSOffSeconds"], 300, 10, 3600)
         self.grace = to_int(raw["RSShowStopGrace"], 5, 0, 120)
         self.receiver_enabled = raw["RSReceiverEnabled"] == "1"
@@ -681,6 +701,9 @@ class Speaker:
         self.last_playing = 0.0     # monotonic time the show was last seen playing
         self.show_playing = False
         self.song_key = ""
+        self.song_key_seen = False
+        self.song_length = None        # seconds, once FPP reports it
+        self.count_pending_since = None
         self.song_name = ""
         self.last_elapsed = None
         self.seconds_remaining = None
@@ -807,10 +830,19 @@ class Speaker:
             self.last_playing = now
             new_song = key != self.song_key or (
                 elapsed is not None and self.last_elapsed is not None and elapsed + 2 < self.last_elapsed)
-            if new_song and self.song_key:
-                self.on_song_change(name)
+            if new_song:
+                self.song_length = None
             self.song_key, self.song_name = key, name
             self.last_elapsed = elapsed
+            # Length of the current sequence, as FPP reports it. FPP can show
+            # 0 left for a moment right after a sequence starts, so it is only
+            # trusted once played + left adds up to something.
+            if elapsed is not None and remaining is not None and elapsed + remaining > 0:
+                self.song_length = elapsed + remaining
+            if new_song and self.song_key_seen:
+                self.on_song_change(name)
+            self.song_key_seen = True
+            self.settle_pending_count(now)
         self.show_playing = playing
         self.seconds_remaining = remaining if playing else None
 
@@ -829,10 +861,40 @@ class Speaker:
 
     def on_song_change(self, new_name):
         log.debug("song changed to %s", new_name)
-        if self.on and self.mode == "songs":
-            self.songs_played += 1
-            if self.songs_played > self.cfg.off_songs:
-                self.turn_off("played %d song(s)" % self.cfg.off_songs)
+        self.count_pending_since = None
+        if not (self.on and self.mode == "songs"):
+            return
+        if self.songs_played >= self.cfg.off_songs:
+            # They have heard their songs: off as soon as anything else starts,
+            # including a short in-between sequence.
+            self.turn_off("played %d song(s)" % self.cfg.off_songs)
+        else:
+            # Count it once its length is known (it may be too short to count).
+            self.count_pending_since = time.monotonic()
+            self.settle_pending_count(self.count_pending_since)
+
+    def is_short(self, length):
+        limit = self.cfg.ignore_shorter
+        return bool(limit and length is not None and length < limit)
+
+    def settle_pending_count(self, now):
+        """Count the sequence that just started as a song, unless it is shorter
+        than "Don't Count Sequences Shorter Than". If FPP doesn't report a
+        length within a few seconds, count it."""
+        if self.count_pending_since is None:
+            return
+        if not (self.on and self.mode == "songs"):
+            self.count_pending_since = None
+            return
+        if self.song_length is None and now - self.count_pending_since < 5:
+            return
+        self.count_pending_since = None
+        if self.is_short(self.song_length):
+            log.debug("not counting %s (%ds, shorter than %ds)", self.song_name,
+                      self.song_length, self.cfg.ignore_shorter)
+            return
+        self.songs_played += 1
+        log.debug("counting %s as song %d of %d", self.song_name, self.songs_played, self.cfg.off_songs)
 
     def press(self, when, simulated=False):
         """A button press. simulated=True is the plugin page's Press Button:
@@ -851,6 +913,8 @@ class Speaker:
             result = "started"
             if cfg.off_mode == "songs":
                 played = 1 if self.show_playing else 0
+                if played and self.is_short(self.song_length):
+                    played = 0  # a short in-between sequence: their songs start with the next one
                 if (played and cfg.min_remaining > 0 and self.seconds_remaining is not None
                         and self.seconds_remaining < cfg.min_remaining):
                     played = 0  # nearly over: give them the next song too
@@ -1035,6 +1099,7 @@ class Speaker:
             "volume": self.volume if self.on else 0,
             "songsPlayed": self.songs_played,
             "songsLimit": self.cfg.off_songs,
+            "ignoreShorter": self.cfg.ignore_shorter,
             "offAt": self.off_at,
             "lastOffReason": self.last_off_reason,
             "buttonEffect": self.effect_running,
